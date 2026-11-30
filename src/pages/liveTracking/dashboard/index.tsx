@@ -12,7 +12,10 @@ import type { RootState } from "@/store";
 import { selectEta } from "@/store/route/routeSlice";
 import { selectDriverStatus } from "@/store/tracking/trackingSlice";
 import { formatClockTime, toEtaMinutes, toKilometres } from "@/utils/etaFormat";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type {
+  PointerEvent as ReactPointerEvent,
+  TouchEvent as ReactTouchEvent,
+} from "react";
 import type {
   BookingIdData,
   BookingStatusData,
@@ -40,11 +43,12 @@ const getBookingStatuses = (driverStatus?: string): BookingStatusData[] => {
 
 interface LiveTrackingDashboardProps {
   onExpandedChange: (expanded: boolean) => void;
-  // tripId: string;
+  tripId: string;
 }
 
 const LiveTrackingDashboard = ({
   onExpandedChange,
+  tripId,
 }: LiveTrackingDashboardProps) => {
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
 
@@ -68,6 +72,13 @@ const LiveTrackingDashboard = ({
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (window.innerWidth >= 768) return;
+
+    if (
+      e.target instanceof Element &&
+      e.target.closest("[data-sheet-scroll]")
+    ) {
+      return;
+    }
 
     if (e.pointerType === "mouse" && e.button !== 0) return;
 
@@ -112,12 +123,58 @@ const LiveTrackingDashboard = ({
   };
 
   const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (
+      e.target instanceof Element &&
+      e.target.closest("[data-sheet-scroll]")
+    ) {
+      return;
+    }
+
     if (didDrag.current) {
       e.preventDefault();
       e.stopPropagation();
       didDrag.current = false;
     }
   };
+
+  // ---------for journeyDetails and bookingDetails--------
+  const detailsTouchStart = useRef<{
+    x: number;
+    y: number;
+  } | null>(null);
+
+  const handleDetailsTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0];
+
+    if (!touch) return;
+
+    detailsTouchStart.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+    };
+  };
+
+  const handleDetailsTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    const start = detailsTouchStart.current;
+    const touch = e.changedTouches[0];
+
+    detailsTouchStart.current = null;
+
+    if (!start || !touch || !isDetailsExpanded) return;
+
+    const deltaY = touch.clientY - start.y;
+    const deltaX = touch.clientX - start.x;
+
+    // Only detect a clear downward vertical swipe
+    if (deltaY > 60 && deltaY > Math.abs(deltaX)) {
+      handleToggle();
+    }
+  };
+
+  const handleDetailsTouchCancel = () => {
+    detailsTouchStart.current = null;
+  };
+  // --------for journeyDetails and bookingDetails--------
 
   // -------END MOBILE SWIPE HANDLING------------------
 
@@ -194,7 +251,9 @@ const LiveTrackingDashboard = ({
 
   return (
     <div
-      className="tracking-dashboard relative flex h-95 min-h-0 w-full flex-col bg-white touch-none md:touch-auto md:h-full"
+      className={`tracking-dashboard relative flex min-h-0 w-full flex-col bg-white touch-none md:touch-auto md:h-full"
+      ${isDetailsExpanded ? "h-[92dvh] max-h-dvh" : "h-95"}
+    md:touch-auto md:h-full md:max-h-none`}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
@@ -215,20 +274,23 @@ const LiveTrackingDashboard = ({
         className={`
           order-2 flex min-h-0 w-full flex-col
     md:order-1 md:h-full md:min-h-0 md:w-95 md:min-w-95 md:shrink-0
-          ${isDetailsExpanded ? "h-[85%]" : "h-[48%]"}
+          ${isDetailsExpanded ? "flex-1" : "h-[48%]"}
         `}
       >
         <TripMetrics metrics={tripMetricsData} />
-        <BookingId booking={bookingIdData} />
+        <BookingId booking={bookingIdData} tripId={tripId} />
         <BookingStatus statuses={statuses} />
         {driver && <DriverDetails driver={driver} />}
 
         <div
           data-sheet-scroll
-          className={`custom-scrollbar min-h-0 shrink-0 overflow-y-auto bg-[#f2eeef] py-3 shadow-sm
-    ${isDetailsExpanded ? "block max-h-65 xxs:max-h-none xs:max-h-90 sm:max-h-75" : "hidden"}
-    md:block md:max-h-none md:flex-1 md:overflow-y-auto
+          className={`custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-[#f2eeef] py-3 shadow-sm
+    ${isDetailsExpanded ? "block" : "hidden"}
+    md:block
                     `}
+          onTouchStart={handleDetailsTouchStart}
+          onTouchEnd={handleDetailsTouchEnd}
+          onTouchCancel={handleDetailsTouchCancel}
           style={{
             WebkitOverflowScrolling: "touch",
             touchAction: "pan-y",

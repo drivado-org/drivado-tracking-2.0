@@ -65,7 +65,6 @@ const LiveTracking = ({ isJourneyCompleted = true }: TrackingMapProps) => {
 
   useEffect(() => {
     if (tripId) {
-      console.log("Fetching booking details for tripId:", tripId);
       dispatch(getBookingDetailsRequest(tripId));
     }
   }, [dispatch, tripId]);
@@ -205,7 +204,7 @@ const LiveTracking = ({ isJourneyCompleted = true }: TrackingMapProps) => {
       >
         <LiveTrackingDashboard
           onExpandedChange={setIsDashboardExpanded}
-          // tripId={tripId ?? ""}
+          tripId={tripId ?? ""}
         />
       </div>
       {/* TEMPORARY TEST BUTTON */}
